@@ -27,6 +27,15 @@
     }
     return sum / m.trees.length;
   }
-  const api = { predict, encode };
+  // Each tree's own probability of disease, in tree order (their mean is predict()).
+  function votes(m, p) {
+    const x = encode(m, p).map(Math.fround);
+    return m.trees.map((t) => {
+      let n = 0;
+      while (t.l[n] !== -1) n = x[t.f[n]] <= t.t[n] ? t.l[n] : t.r[n];
+      return t.p[n];
+    });
+  }
+  const api = { predict, encode, votes };
   if (typeof module !== 'undefined') module.exports = api; else root.CardioModel = api;
 })(this);
