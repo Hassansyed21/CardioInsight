@@ -28,7 +28,7 @@ Setup Instructions
      git clone https://github.com/Hassansyed21/CardioInsight cd Cardiolnsight
  
 2. Install Dependencies
-    pip install -r requirements.txt
+    pip install -r requirements-ml.txt
    
 3. Download the Dataset
     This repository does not include the dataset. You must download it from the UCI Machine Learning Repository.
@@ -50,7 +50,7 @@ File Structure
 
 |-- scaler.joblib. <--The saved,fitted StandardScaler
 
-|-- requirements.txt. <--Python libraries
+|-- requirements-ml.txt <--Python libraries
 
 |-- .gitignore. <--Files to ignore
 
