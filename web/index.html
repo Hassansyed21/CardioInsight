@@ -3,107 +3,303 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CardioInsight · Heart Disease Risk Predictor</title>
-<meta name="description" content="Live demo of a Random Forest model trained on the UCI Cleveland heart disease dataset.">
+<title>CardioInsight · Heart Disease Risk, Live</title>
+<meta name="description" content="Move the sliders and watch 200 decision trees vote on heart disease risk in real time. A Random Forest trained on the UCI Cleveland dataset, running in your browser.">
+<meta name="theme-color" content="#0b0b0a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  :root { --ink:#1c2430; --muted:#5d6b7c; --line:#dde3ea; --bg:#f7f6f5; --card:#fff; --accent:#b42318; --hi:#b42318; --lo:#15803d; }
+  :root { --bg:#0b0b0a; --panel:#141412; --line:#2a2925; --ink:#f3efe6; --muted:#a39d90; --hot:#ff5a5f; --cool:#8fd3c1; --mono:'JetBrains Mono',ui-monospace,monospace; --serif:'Fraunces',Georgia,serif; }
   * { box-sizing:border-box; }
-  body { margin:0; font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--ink); background:var(--bg); }
-  main { max-width:820px; margin:0 auto; padding:32px 20px 48px; }
-  h1 { font-size:1.7rem; margin:0 0 6px; }
-  h2 { font-size:1rem; margin:0 0 12px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
-  .sub { color:var(--muted); margin:0 0 24px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px; margin-bottom:18px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:14px 18px; margin-bottom:18px; }
-  label { display:block; font-size:.86rem; font-weight:600; margin-bottom:4px; }
-  label small { font-weight:400; color:var(--muted); }
-  input, select { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px; font:inherit; background:#fff; }
-  input:focus, select:focus { outline:2px solid var(--accent); border-color:transparent; }
-  .row { display:flex; gap:10px; flex-wrap:wrap; }
-  button { font:inherit; font-weight:600; padding:10px 18px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; }
-  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
-  #result { display:none; }
-  .verdict { font-size:1.35rem; font-weight:700; margin:0 0 10px; }
-  .bar { height:12px; background:#eee9e7; border-radius:99px; overflow:hidden; }
-  .bar span { display:block; height:100%; width:0; transition:width .4s; }
-  .note { font-size:.85rem; color:var(--muted); }
-  footer { font-size:.85rem; color:var(--muted); }
-  a { color:var(--accent); }
+  html { scroll-behavior:smooth; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 Inter,system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+  a { color:var(--cool); }
+  .wrap { max-width:1180px; margin:0 auto; padding:0 24px; }
+  .eyebrow { font:500 12px/1 var(--mono); letter-spacing:.14em; text-transform:uppercase; color:var(--hot); }
+
+  /* Hero with a live ECG trace */
+  .hero { position:relative; overflow:hidden; padding:64px 0 120px; border-bottom:1px solid var(--line); }
+  .ecg { position:absolute; inset:auto 0 0 0; height:120px; opacity:.45; pointer-events:none; }
+  .ecg svg { width:200%; height:100%; animation:scroll var(--beat-row,8s) linear infinite; }
+  .ecg path { fill:none; stroke:var(--hot); stroke-width:2.2; filter:drop-shadow(0 0 6px rgba(255,90,95,.7)); }
+  @keyframes scroll { to { transform:translateX(-50%); } }
+  h1 { font:600 clamp(48px,9vw,112px)/.95 var(--serif); letter-spacing:-.03em; margin:18px 0 0; position:relative; }
+  h1 .w { display:inline-block; overflow:hidden; vertical-align:top; }
+  h1 .w span { display:inline-block; transform:translateY(105%); animation:rise .9s cubic-bezier(.2,.8,.2,1) forwards; }
+  h1 em { font-style:italic; font-weight:400; color:var(--hot); }
+  @keyframes rise { to { transform:none; } }
+  .lede { max-width:620px; color:var(--muted); font-size:19px; margin:22px 0 0; position:relative; opacity:0; animation:fade .8s .5s forwards; }
+  @keyframes fade { to { opacity:1; } }
+  .bpm { position:relative; display:inline-flex; gap:10px; align-items:center; margin-top:26px; font:500 13px var(--mono); color:var(--muted); opacity:0; animation:fade .8s .7s forwards; }
+  .heart { width:12px; height:12px; border-radius:50%; background:var(--hot); box-shadow:0 0 0 0 rgba(255,90,95,.6); animation:pulse var(--beat,.4s) ease-out infinite; }
+  @keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(255,90,95,.7); transform:scale(1.25); } 70% { box-shadow:0 0 0 14px rgba(255,90,95,0); transform:scale(1); } 100% { box-shadow:0 0 0 0 rgba(255,90,95,0); } }
+
+  /* Layout */
+  .grid { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:28px; padding:40px 0 64px; align-items:start; }
+  @media (max-width:900px) { .grid { grid-template-columns:1fr; } }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:22px; padding:26px; }
+  .panel h2 { font:600 24px/1.2 var(--serif); margin:0 0 4px; }
+  .panel .sub { color:var(--muted); font-size:14px; margin:0 0 22px; }
+  .reveal { opacity:0; transform:translateY(24px); transition:opacity .8s ease, transform .8s cubic-bezier(.2,.8,.2,1); }
+  .reveal.in { opacity:1; transform:none; }
+
+  /* Controls */
+  .field { margin-bottom:20px; }
+  .field label, .field .lbl { display:flex; justify-content:space-between; align-items:baseline; font-size:14px; font-weight:600; margin-bottom:8px; }
+  .field output { font:500 14px var(--mono); color:var(--hot); }
+  input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:6px; border-radius:99px; background:linear-gradient(90deg,var(--hot) var(--fill,50%),#2f2d29 var(--fill,50%)); outline-offset:6px; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:24px; height:24px; border-radius:50%; background:var(--ink); border:4px solid var(--hot); cursor:grab; transition:transform .15s; }
+  input[type=range]:active::-webkit-slider-thumb { transform:scale(1.2); }
+  input[type=range]::-moz-range-thumb { width:18px; height:18px; border-radius:50%; background:var(--ink); border:4px solid var(--hot); cursor:grab; }
+  .seg { display:flex; flex-wrap:wrap; gap:6px; border:0; padding:0; margin:0; }
+  .seg legend { font-size:14px; font-weight:600; margin-bottom:8px; padding:0; }
+  .seg input { position:absolute; opacity:0; pointer-events:none; }
+  .seg label { font-size:13px; padding:9px 14px; border-radius:99px; border:1px solid var(--line); color:var(--muted); cursor:pointer; transition:all .2s; min-height:40px; display:inline-flex; align-items:center; }
+  .seg input:checked + label { background:var(--hot); border-color:var(--hot); color:#1a0607; font-weight:600; }
+  .seg input:focus-visible + label { outline:2px solid var(--cool); outline-offset:2px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:0 20px; }
+  @media (max-width:520px) { .two { grid-template-columns:1fr; } }
+  .group-title { font:500 11px var(--mono); letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin:8px 0 16px; padding-top:18px; border-top:1px solid var(--line); }
+  .presets { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; }
+  .btn { font:600 14px Inter,sans-serif; padding:10px 16px; border-radius:99px; border:1px solid var(--line); background:transparent; color:var(--ink); cursor:pointer; transition:all .2s; min-height:44px; }
+  .btn:hover { border-color:var(--hot); color:var(--hot); }
+
+  /* Result */
+  .result { position:sticky; top:20px; }
+  .score { display:flex; align-items:flex-end; gap:14px; }
+  .big { font:600 clamp(72px,10vw,112px)/.9 var(--serif); letter-spacing:-.04em; transition:color .4s; }
+  .big small { font-size:.4em; }
+  .verdict { font:500 13px var(--mono); letter-spacing:.08em; text-transform:uppercase; padding:6px 12px; border-radius:99px; margin-bottom:12px; transition:all .4s; }
+  .forest { display:grid; grid-template-columns:repeat(20,1fr); gap:4px; margin:24px 0 10px; }
+  .tree { aspect-ratio:1; border-radius:50%; background:var(--cool); transition:background .5s, transform .5s; }
+  .tree.sick { background:var(--hot); transform:scale(1.08); }
+  .legend { display:flex; justify-content:space-between; font:400 12px var(--mono); color:var(--muted); }
+  .legend i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; vertical-align:middle; }
+  .levers { margin-top:24px; padding-top:20px; border-top:1px solid var(--line); }
+  .levers h3 { font:500 11px var(--mono); letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin:0 0 14px; }
+  .lever { margin-bottom:12px; font-size:14px; }
+  .lever .row { display:flex; justify-content:space-between; gap:10px; margin-bottom:5px; }
+  .lever .row b { font:500 13px var(--mono); color:var(--cool); white-space:nowrap; }
+  .lever .bar { height:6px; background:#26241f; border-radius:99px; overflow:hidden; }
+  .lever .bar span { display:block; height:100%; background:var(--cool); border-radius:99px; transition:width .6s cubic-bezier(.2,.8,.2,1); }
+  .mini { display:none; }
+  @media (max-width:900px) {
+    .result { position:static; }
+    .mini { display:flex; position:fixed; left:12px; right:12px; bottom:12px; z-index:5; background:rgba(20,20,18,.92); backdrop-filter:blur(10px); border:1px solid var(--line); border-radius:99px; padding:10px 18px; align-items:center; justify-content:space-between; font:500 14px var(--mono); transition:transform .4s; }
+    .mini.hide { transform:translateY(140%); }
+  }
+
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px; padding:48px 0; border-top:1px solid var(--line); }
+  .stat b { display:block; font:600 44px/1 var(--serif); color:var(--hot); }
+  .stat span { color:var(--muted); font-size:14px; }
+  footer { border-top:1px solid var(--line); padding:32px 0 96px; color:var(--muted); font-size:14px; }
+  footer strong { color:var(--ink); }
+  @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } h1 .w span, .lede, .bpm { transform:none; opacity:1; } .reveal { opacity:1; transform:none; } }
 </style>
 </head>
 <body>
-<main>
-  <h1>CardioInsight</h1>
-  <p class="sub">A 200-tree Random Forest trained on the UCI Cleveland heart disease dataset. The model runs entirely in your browser — nothing you enter is sent anywhere.</p>
+<header class="hero">
+  <div class="ecg" aria-hidden="true"><svg id="ecg" viewBox="0 0 2400 140" preserveAspectRatio="none"><path id="ecgpath"/></svg></div>
+  <div class="wrap">
+    <p class="eyebrow">Random forest · 200 trees · UCI Cleveland</p>
+    <h1 aria-label="CardioInsight. Watch the forest vote."><span class="w"><span>Cardio</span></span><span class="w"><span style="animation-delay:.08s">Insight.</span></span><br><span class="w"><span style="animation-delay:.2s"><em>Watch</em>&nbsp;the</span></span> <span class="w"><span style="animation-delay:.3s">forest vote.</span></span></h1>
+    <p class="lede">Move any slider and 200 decision trees re-vote on heart disease risk instantly. Every dot below is one tree. Nothing leaves your browser.</p>
+    <div class="bpm"><span class="heart"></span><span id="bpmtxt">150 bpm · trace follows your max heart rate</span></div>
+  </div>
+</header>
 
-  <form class="card" id="f">
-    <h2>Vitals &amp; tests</h2>
-    <div class="grid">
-      <div><label for="age">Age <small>(years)</small></label><input id="age" type="number" min="18" max="100" value="54" required></div>
-      <div><label for="sex">Sex</label><select id="sex"><option value="1">Male</option><option value="0">Female</option></select></div>
-      <div><label for="trestbps">Resting blood pressure <small>(mm Hg)</small></label><input id="trestbps" type="number" min="80" max="220" value="130" required></div>
-      <div><label for="chol">Serum cholesterol <small>(mg/dL)</small></label><input id="chol" type="number" min="100" max="600" value="240" required></div>
-      <div><label for="fbs">Fasting blood sugar &gt; 120 mg/dL</label><select id="fbs"><option value="0">No</option><option value="1">Yes</option></select></div>
-      <div><label for="thalach">Max heart rate achieved <small>(bpm)</small></label><input id="thalach" type="number" min="60" max="220" value="150" required></div>
-    </div>
-    <h2>Clinical findings</h2>
-    <div class="grid">
-      <div><label for="cp">Chest pain type</label><select id="cp"><option value="1">Typical angina</option><option value="2">Atypical angina</option><option value="3" selected>Non-anginal pain</option><option value="4">Asymptomatic</option></select></div>
-      <div><label for="exang">Exercise-induced angina</label><select id="exang"><option value="0">No</option><option value="1">Yes</option></select></div>
-      <div><label for="restecg">Resting ECG</label><select id="restecg"><option value="0">Normal</option><option value="1">ST-T wave abnormality</option><option value="2">Left ventricular hypertrophy</option></select></div>
-      <div><label for="oldpeak">ST depression (oldpeak)</label><input id="oldpeak" type="number" min="0" max="7" step="0.1" value="1.0" required></div>
-      <div><label for="slope">Slope of peak exercise ST</label><select id="slope"><option value="1">Upsloping</option><option value="2">Flat</option><option value="3">Downsloping</option></select></div>
-      <div><label for="ca">Major vessels coloured by fluoroscopy</label><select id="ca"><option>0</option><option>1</option><option>2</option><option>3</option></select></div>
-      <div><label for="thal">Thalassemia (thal)</label><select id="thal"><option value="3">Normal</option><option value="6">Fixed defect</option><option value="7">Reversible defect</option></select></div>
-    </div>
-    <div class="row">
-      <button class="primary" type="submit">Predict</button>
-      <button type="button" data-ex="hi">Example: higher risk</button>
-      <button type="button" data-ex="lo">Example: lower risk</button>
-    </div>
-  </form>
+<main class="wrap">
+  <div class="grid">
+    <form class="panel reveal" id="f" autocomplete="off" aria-label="Patient details">
+      <h2>Patient profile</h2>
+      <p class="sub">Start from an example or tune each finding.</p>
+      <div class="presets">
+        <button type="button" class="btn" data-ex="hi">Load higher-risk example</button>
+        <button type="button" class="btn" data-ex="lo">Load lower-risk example</button>
+      </div>
+      <div class="group-title">Vitals &amp; labs</div>
+      <div class="two">
+        <div class="field"><label for="age">Age <output for="age" id="o-age"></output></label><input type="range" id="age" min="29" max="77" value="54"></div>
+        <div class="field"><label for="trestbps">Resting BP <output for="trestbps" id="o-trestbps"></output></label><input type="range" id="trestbps" min="94" max="200" value="130"></div>
+        <div class="field"><label for="chol">Cholesterol <output for="chol" id="o-chol"></output></label><input type="range" id="chol" min="126" max="564" value="240"></div>
+        <div class="field"><label for="thalach">Max heart rate <output for="thalach" id="o-thalach"></output></label><input type="range" id="thalach" min="71" max="202" value="150"></div>
+        <div class="field"><label for="oldpeak">ST depression <output for="oldpeak" id="o-oldpeak"></output></label><input type="range" id="oldpeak" min="0" max="6.2" step="0.1" value="1"></div>
+      </div>
+      <div class="two">
+        <fieldset class="seg field" data-name="sex"><legend>Sex</legend></fieldset>
+        <fieldset class="seg field" data-name="fbs"><legend>Fasting sugar &gt; 120</legend></fieldset>
+      </div>
+      <div class="group-title">Clinical findings</div>
+      <fieldset class="seg field" data-name="cp"><legend>Chest pain type</legend></fieldset>
+      <fieldset class="seg field" data-name="exang"><legend>Exercise-induced angina</legend></fieldset>
+      <fieldset class="seg field" data-name="restecg"><legend>Resting ECG</legend></fieldset>
+      <fieldset class="seg field" data-name="slope"><legend>Peak exercise ST slope</legend></fieldset>
+      <fieldset class="seg field" data-name="ca"><legend>Major vessels on fluoroscopy</legend></fieldset>
+      <fieldset class="seg field" data-name="thal"><legend>Thallium stress test</legend></fieldset>
+    </form>
 
-  <section class="card" id="result" aria-live="polite">
-    <p class="verdict" id="verdict"></p>
-    <div class="bar"><span id="barfill"></span></div>
-    <p class="note" id="prob"></p>
+    <section class="panel result reveal" aria-live="polite" aria-label="Prediction">
+      <p class="verdict" id="verdict">Calculating</p>
+      <div class="score"><div class="big" id="big">0<small>%</small></div></div>
+      <p style="color:var(--muted);margin:6px 0 0;font-size:14px" id="votes">of the 200 trees lean toward heart disease</p>
+      <div class="forest" id="forest" role="img" aria-label="Grid of 200 trees coloured by their vote"></div>
+      <div class="legend"><span><i style="background:var(--hot)"></i>Disease</span><span><i style="background:var(--cool)"></i>No disease</span></div>
+      <div class="levers">
+        <h3>What moves the model most</h3>
+        <div id="levers"></div>
+        <p style="color:var(--muted);font-size:12px;margin:10px 0 0">Biggest drop in the model's score from changing one finding to its lowest-risk value. Age and sex are left out. This is model behaviour, not medical advice.</p>
+      </div>
+    </section>
+  </div>
+
+  <section class="stats reveal" aria-label="About the model">
+    <div class="stat"><b data-count="200">200</b><span>decision trees in the forest</span></div>
+    <div class="stat"><b data-count="303">303</b><span>patient records it learned from</span></div>
+    <div class="stat"><b data-count="13">13</b><span>clinical inputs per patient</span></div>
+    <div class="stat"><b>0 ms</b><span>sent to a server: it all runs here</span></div>
   </section>
-
-  <footer class="card">
-    <strong>Not medical advice.</strong> This is an educational machine-learning demo trained on 303 patient records from the 1988 Cleveland Clinic dataset. It cannot diagnose heart disease. Talk to a doctor about any health concern.<br><br>
-    Source code: <a href="https://github.com/Hassansyed21/CardioInsight">github.com/Hassansyed21/CardioInsight</a> · Built by Syed Khawaja Hassan
-  </footer>
 </main>
+
+<div class="mini" id="mini" aria-hidden="true"><span>Disease vote</span><b id="minival" style="color:var(--hot)">0%</b></div>
+
+<footer>
+  <div class="wrap">
+    <strong>Not medical advice.</strong> An educational machine-learning demo trained on 303 records from the 1988 Cleveland Clinic dataset. It cannot diagnose heart disease. Talk to a doctor about any health concern.<br><br>
+    Source: <a href="https://github.com/Hassansyed21/CardioInsight">github.com/Hassansyed21/CardioInsight</a> · Built by <a href="https://syedkhawajahassan.hsyed6712.workers.dev">Syed Khawaja Hassan</a>
+  </div>
+</footer>
+
 <script src="predict.js"></script>
 <script>
-  const IDS = ['age','sex','trestbps','chol','fbs','thalach','cp','exang','restecg','oldpeak','slope','ca','thal'];
-  const EX = {
-    hi: { age:63, sex:1, trestbps:145, chol:290, fbs:1, thalach:110, cp:4, exang:1, restecg:2, oldpeak:2.6, slope:2, ca:2, thal:7 },
-    lo: { age:41, sex:0, trestbps:120, chol:200, fbs:0, thalach:172, cp:3, exang:0, restecg:0, oldpeak:0, slope:1, ca:0, thal:3 }
+  const $ = id => document.getElementById(id);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const NUM = { age: ['', ' y'], trestbps: ['', ' mmHg'], chol: ['', ' mg/dL'], thalach: ['', ' bpm'], oldpeak: ['', ' mm'] };
+  const SEG = {
+    sex: [[1, 'Male'], [0, 'Female']],
+    fbs: [[0, 'No'], [1, 'Yes']],
+    cp: [[1, 'Typical angina'], [2, 'Atypical angina'], [3, 'Non-anginal'], [4, 'Asymptomatic']],
+    exang: [[0, 'No'], [1, 'Yes']],
+    restecg: [[0, 'Normal'], [1, 'ST-T abnormality'], [2, 'LV hypertrophy']],
+    slope: [[1, 'Upsloping'], [2, 'Flat'], [3, 'Downsloping']],
+    ca: [[0, '0'], [1, '1'], [2, '2'], [3, '3']],
+    thal: [[3, 'Normal'], [6, 'Fixed defect'], [7, 'Reversible defect']],
   };
-  let model = null;
-  const ready = fetch('model.json').then(r => r.json()).then(m => (model = m));
-  document.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => {
-    const e = EX[b.dataset.ex];
-    IDS.forEach(id => document.getElementById(id).value = e[id]);
-    run();
+  const DEF = { sex: 1, fbs: 0, cp: 3, exang: 0, restecg: 0, slope: 1, ca: 0, thal: 3 };
+  const EX = {
+    hi: { age: 63, sex: 1, trestbps: 145, chol: 290, fbs: 1, thalach: 110, cp: 4, exang: 1, restecg: 2, oldpeak: 2.6, slope: 2, ca: 2, thal: 7 },
+    lo: { age: 41, sex: 0, trestbps: 120, chol: 200, fbs: 0, thalach: 172, cp: 3, exang: 0, restecg: 0, oldpeak: 0, slope: 1, ca: 0, thal: 3 },
+  };
+  const LABEL = { trestbps: 'Resting BP', chol: 'Cholesterol', thalach: 'Max heart rate', oldpeak: 'ST depression', fbs: 'Fasting sugar', cp: 'Chest pain type', exang: 'Exercise angina', restecg: 'Resting ECG', slope: 'ST slope', ca: 'Vessels on fluoroscopy', thal: 'Thallium test' };
+
+  // Build segmented controls
+  document.querySelectorAll('.seg').forEach(fs => {
+    const name = fs.dataset.name;
+    SEG[name].forEach(([v, t], i) => {
+      const id = `${name}-${v}`;
+      fs.insertAdjacentHTML('beforeend', `<input type="radio" name="${name}" id="${id}" value="${v}" ${v === DEF[name] ? 'checked' : ''}><label for="${id}">${t}</label>`);
+    });
   });
-  document.getElementById('f').addEventListener('submit', e => { e.preventDefault(); run(); });
-  async function run() {
-    await ready;
+  // 200 tree dots
+  $('forest').innerHTML = Array.from({ length: 200 }, () => '<span class="tree"></span>').join('');
+  const trees = [...$('forest').children];
+
+  // ECG waveform: one PQRST beat per 120 px, two copies for a seamless loop
+  (function drawECG() {
+    let d = 'M0 90', x = 0;
+    while (x < 2400) {
+      d += ` L${x + 30} 90 Q${x + 38} 78 ${x + 46} 90 L${x + 54} 90 L${x + 58} 98 L${x + 64} 18 L${x + 70} 112 L${x + 75} 90 L${x + 88} 90 Q${x + 100} 66 ${x + 112} 90 L${x + 120} 90`;
+      x += 120;
+    }
+    $('ecgpath').setAttribute('d', d);
+  })();
+
+  const read = () => {
     const p = {};
-    IDS.forEach(id => p[id] = parseFloat(document.getElementById(id).value) || 0);
-    const prob = CardioModel.predict(model, p);
-    const pos = prob >= 0.5;
-    const v = document.getElementById('verdict');
-    v.textContent = pos ? 'Model prediction: heart disease likely' : 'Model prediction: heart disease unlikely';
-    v.style.color = pos ? 'var(--hi)' : 'var(--lo)';
-    const bar = document.getElementById('barfill');
-    bar.style.width = (prob * 100).toFixed(1) + '%';
-    bar.style.background = pos ? 'var(--hi)' : 'var(--lo)';
-    document.getElementById('prob').textContent = 'Share of trees voting "disease": ' + (prob * 100).toFixed(1) + '% (decision threshold 50%)';
-    document.getElementById('result').style.display = 'block';
+    Object.keys(NUM).forEach(k => p[k] = parseFloat($(k).value));
+    Object.keys(SEG).forEach(k => p[k] = parseFloat(document.querySelector(`input[name=${k}]:checked`).value));
+    return p;
+  };
+  const write = p => {
+    Object.keys(NUM).forEach(k => $(k).value = p[k]);
+    Object.keys(SEG).forEach(k => { const el = $(`${k}-${p[k]}`); if (el) el.checked = true; });
+  };
+
+  let model, shown = 0, raf;
+  function countTo(target) {
+    cancelAnimationFrame(raf);
+    const start = shown, t0 = performance.now(), dur = reduce ? 0 : 500;
+    const step = now => {
+      const k = dur ? Math.min(1, (now - t0) / dur) : 1, e = 1 - Math.pow(1 - k, 3);
+      shown = start + (target - start) * e;
+      $('big').innerHTML = Math.round(shown) + '<small>%</small>';
+      $('minival').textContent = Math.round(shown) + '%';
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
   }
+
+  function update() {
+    // slider fills, readouts and heartbeat speed
+    Object.keys(NUM).forEach(k => {
+      const el = $(k), v = parseFloat(el.value);
+      el.style.setProperty('--fill', ((v - el.min) / (el.max - el.min) * 100) + '%');
+      $('o-' + k).textContent = (k === 'oldpeak' ? v.toFixed(1) : v) + NUM[k][1];
+    });
+    const bpm = +$('thalach').value;
+    document.documentElement.style.setProperty('--beat', (60 / bpm).toFixed(3) + 's');
+    document.documentElement.style.setProperty('--beat-row', (60 / bpm * 10).toFixed(2) + 's');
+    $('bpmtxt').textContent = `${bpm} bpm · trace follows the max heart rate you set`;
+    if (!model) return;
+
+    const p = read();
+    const v = CardioModel.votes(model, p);
+    const prob = v.reduce((a, b) => a + b, 0) / v.length;
+    const sick = v.map(x => x > 0.5);
+    // sort so the vote fills the grid like a bar, staggered for motion
+    const nSick = sick.filter(Boolean).length;
+    trees.forEach((t, i) => { t.style.transitionDelay = reduce ? '0s' : (i % 20) * 12 + 'ms'; t.classList.toggle('sick', i < nSick); });
+    $('votes').textContent = `${nSick} of the 200 trees vote for heart disease. The score is their average confidence.`;
+    countTo(prob * 100);
+    const pos = prob >= 0.5;
+    $('verdict').textContent = pos ? 'Model leans: heart disease likely' : 'Model leans: heart disease unlikely';
+    $('verdict').style.cssText = pos ? 'background:rgba(255,90,95,.14);color:var(--hot)' : 'background:rgba(143,211,193,.12);color:var(--cool)';
+    $('big').style.color = pos ? 'var(--hot)' : 'var(--cool)';
+
+    // single-factor sensitivity
+    const lev = [];
+    for (const k of Object.keys(LABEL)) {
+      let best = prob, bestVal = p[k];
+      const opts = SEG[k] ? SEG[k].map(o => o[0]) : (() => { const el = $(k), lo = +el.min, hi = +el.max; return Array.from({ length: 7 }, (_, i) => +(lo + (hi - lo) * i / 6).toFixed(1)); })();
+      for (const o of opts) { const q = { ...p, [k]: o }; const s = CardioModel.predict(model, q); if (s < best - 1e-9) { best = s; bestVal = o; } }
+      if (prob - best > 0.005) lev.push({ k, drop: prob - best, to: SEG[k] ? SEG[k].find(o => o[0] === bestVal)[1] : bestVal + NUM[k][1] });
+    }
+    lev.sort((a, b) => b.drop - a.drop);
+    $('levers').innerHTML = lev.slice(0, 4).map(l => `<div class="lever"><div class="row"><span>${LABEL[l.k]} → ${l.to}</span><b>−${(l.drop * 100).toFixed(0)} pts</b></div><div class="bar"><span style="width:${Math.min(100, l.drop / Math.max(prob, .01) * 100)}%"></span></div></div>`).join('')
+      || '<p style="color:var(--muted);font-size:14px;margin:0">No single change lowers the score much from here.</p>';
+  }
+
+  $('f').addEventListener('input', update);
+  document.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { write(EX[b.dataset.ex]); update(); });
+
+  fetch('model.json').then(r => r.json()).then(m => { model = m; update(); })
+    .catch(() => { $('verdict').textContent = 'Could not load the model. Please refresh.'; });
+  update();
+
+  // scroll reveals, stat count-ups, mobile mini bar
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    e.target.classList.add('in');
+    e.target.querySelectorAll('[data-count]').forEach(el => {
+      const end = +el.dataset.count, t0 = performance.now();
+      const tick = now => { const k = reduce ? 1 : Math.min(1, (now - t0) / 1200); el.textContent = Math.round(end * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    });
+    io.unobserve(e.target);
+  }), { threshold: .15 });
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+  const res = document.querySelector('.result');
+  new IntersectionObserver(([e]) => $('mini').classList.toggle('hide', e.isIntersecting), { threshold: .2 }).observe(res);
 </script>
 </body>
 </html>
