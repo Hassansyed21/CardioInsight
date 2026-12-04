@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CardioInsight · Heart Disease Risk Predictor</title>
+<meta name="description" content="Live demo of a Random Forest model trained on the UCI Cleveland heart disease dataset.">
+<style>
+  :root { --ink:#1c2430; --muted:#5d6b7c; --line:#dde3ea; --bg:#f7f6f5; --card:#fff; --accent:#b42318; --hi:#b42318; --lo:#15803d; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:820px; margin:0 auto; padding:32px 20px 48px; }
+  h1 { font-size:1.7rem; margin:0 0 6px; }
+  h2 { font-size:1rem; margin:0 0 12px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px; margin-bottom:18px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:14px 18px; margin-bottom:18px; }
+  label { display:block; font-size:.86rem; font-weight:600; margin-bottom:4px; }
+  label small { font-weight:400; color:var(--muted); }
+  input, select { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px; font:inherit; background:#fff; }
+  input:focus, select:focus { outline:2px solid var(--accent); border-color:transparent; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+  button { font:inherit; font-weight:600; padding:10px 18px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  #result { display:none; }
+  .verdict { font-size:1.35rem; font-weight:700; margin:0 0 10px; }
+  .bar { height:12px; background:#eee9e7; border-radius:99px; overflow:hidden; }
+  .bar span { display:block; height:100%; width:0; transition:width .4s; }
+  .note { font-size:.85rem; color:var(--muted); }
+  footer { font-size:.85rem; color:var(--muted); }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>CardioInsight</h1>
+  <p class="sub">A 200-tree Random Forest trained on the UCI Cleveland heart disease dataset. The model runs entirely in your browser — nothing you enter is sent anywhere.</p>
+
+  <form class="card" id="f">
+    <h2>Vitals &amp; tests</h2>
+    <div class="grid">
+      <div><label for="age">Age <small>(years)</small></label><input id="age" type="number" min="18" max="100" value="54" required></div>
+      <div><label for="sex">Sex</label><select id="sex"><option value="1">Male</option><option value="0">Female</option></select></div>
+      <div><label for="trestbps">Resting blood pressure <small>(mm Hg)</small></label><input id="trestbps" type="number" min="80" max="220" value="130" required></div>
+      <div><label for="chol">Serum cholesterol <small>(mg/dL)</small></label><input id="chol" type="number" min="100" max="600" value="240" required></div>
+      <div><label for="fbs">Fasting blood sugar &gt; 120 mg/dL</label><select id="fbs"><option value="0">No</option><option value="1">Yes</option></select></div>
+      <div><label for="thalach">Max heart rate achieved <small>(bpm)</small></label><input id="thalach" type="number" min="60" max="220" value="150" required></div>
+    </div>
+    <h2>Clinical findings</h2>
+    <div class="grid">
+      <div><label for="cp">Chest pain type</label><select id="cp"><option value="1">Typical angina</option><option value="2">Atypical angina</option><option value="3" selected>Non-anginal pain</option><option value="4">Asymptomatic</option></select></div>
+      <div><label for="exang">Exercise-induced angina</label><select id="exang"><option value="0">No</option><option value="1">Yes</option></select></div>
+      <div><label for="restecg">Resting ECG</label><select id="restecg"><option value="0">Normal</option><option value="1">ST-T wave abnormality</option><option value="2">Left ventricular hypertrophy</option></select></div>
+      <div><label for="oldpeak">ST depression (oldpeak)</label><input id="oldpeak" type="number" min="0" max="7" step="0.1" value="1.0" required></div>
+      <div><label for="slope">Slope of peak exercise ST</label><select id="slope"><option value="1">Upsloping</option><option value="2">Flat</option><option value="3">Downsloping</option></select></div>
+      <div><label for="ca">Major vessels coloured by fluoroscopy</label><select id="ca"><option>0</option><option>1</option><option>2</option><option>3</option></select></div>
+      <div><label for="thal">Thalassemia (thal)</label><select id="thal"><option value="3">Normal</option><option value="6">Fixed defect</option><option value="7">Reversible defect</option></select></div>
+    </div>
+    <div class="row">
+      <button class="primary" type="submit">Predict</button>
+      <button type="button" data-ex="hi">Example: higher risk</button>
+      <button type="button" data-ex="lo">Example: lower risk</button>
+    </div>
+  </form>
+
+  <section class="card" id="result" aria-live="polite">
+    <p class="verdict" id="verdict"></p>
+    <div class="bar"><span id="barfill"></span></div>
+    <p class="note" id="prob"></p>
+  </section>
+
+  <footer class="card">
+    <strong>Not medical advice.</strong> This is an educational machine-learning demo trained on 303 patient records from the 1988 Cleveland Clinic dataset. It cannot diagnose heart disease. Talk to a doctor about any health concern.<br><br>
+    Source code: <a href="https://github.com/Hassansyed21/CardioInsight">github.com/Hassansyed21/CardioInsight</a> · Built by Syed Khawaja Hassan
+  </footer>
+</main>
+<script src="predict.js"></script>
+<script>
+  const IDS = ['age','sex','trestbps','chol','fbs','thalach','cp','exang','restecg','oldpeak','slope','ca','thal'];
+  const EX = {
+    hi: { age:63, sex:1, trestbps:145, chol:290, fbs:1, thalach:110, cp:4, exang:1, restecg:2, oldpeak:2.6, slope:2, ca:2, thal:7 },
+    lo: { age:41, sex:0, trestbps:120, chol:200, fbs:0, thalach:172, cp:3, exang:0, restecg:0, oldpeak:0, slope:1, ca:0, thal:3 }
+  };
+  let model = null;
+  const ready = fetch('model.json').then(r => r.json()).then(m => (model = m));
+  document.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => {
+    const e = EX[b.dataset.ex];
+    IDS.forEach(id => document.getElementById(id).value = e[id]);
+    run();
+  });
+  document.getElementById('f').addEventListener('submit', e => { e.preventDefault(); run(); });
+  async function run() {
+    await ready;
+    const p = {};
+    IDS.forEach(id => p[id] = parseFloat(document.getElementById(id).value) || 0);
+    const prob = CardioModel.predict(model, p);
+    const pos = prob >= 0.5;
+    const v = document.getElementById('verdict');
+    v.textContent = pos ? 'Model prediction: heart disease likely' : 'Model prediction: heart disease unlikely';
+    v.style.color = pos ? 'var(--hi)' : 'var(--lo)';
+    const bar = document.getElementById('barfill');
+    bar.style.width = (prob * 100).toFixed(1) + '%';
+    bar.style.background = pos ? 'var(--hi)' : 'var(--lo)';
+    document.getElementById('prob').textContent = 'Share of trees voting "disease": ' + (prob * 100).toFixed(1) + '% (decision threshold 50%)';
+    document.getElementById('result').style.display = 'block';
+  }
+</script>
+</body>
+</html>
