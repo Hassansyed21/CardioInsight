@@ -270,7 +270,7 @@
     const lev = [];
     for (const k of Object.keys(LABEL)) {
       let best = prob, bestVal = p[k];
-      const opts = SEG[k] ? SEG[k].map(o => o[0]) : (() => { const el = $(k), lo = +el.min, hi = +el.max; return Array.from({ length: 7 }, (_, i) => +(lo + (hi - lo) * i / 6).toFixed(1)); })();
+      const opts = SEG[k] ? SEG[k].map(o => o[0]) : (() => { const el = $(k), lo = +el.min, hi = +el.max; return Array.from({ length: 7 }, (_, i) => +(lo + (hi - lo) * i / 6).toFixed(k === 'oldpeak' ? 1 : 0)); })();
       for (const o of opts) { const q = { ...p, [k]: o }; const s = CardioModel.predict(model, q); if (s < best - 1e-9) { best = s; bestVal = o; } }
       if (prob - best > 0.005) lev.push({ k, drop: prob - best, to: SEG[k] ? SEG[k].find(o => o[0] === bestVal)[1] : bestVal + NUM[k][1] });
     }
