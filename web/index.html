@@ -70,6 +70,7 @@
   .score { display:flex; align-items:flex-end; gap:14px; }
   .big { font:400 clamp(80px,11vw,128px)/.9 var(--serif); letter-spacing:-.04em; transition:color .4s; }
   .big small { font-size:.4em; }
+  .caution { margin:16px 0 0; padding:12px 14px; border-left:3px solid var(--hot); background:rgba(154,59,46,.06); font-size:13px; line-height:1.5; }
   .verdict { font:500 13px var(--mono); letter-spacing:.08em; text-transform:uppercase; padding:6px 12px; border-radius:99px; margin-bottom:12px; transition:all .4s; }
   .forest { display:grid; grid-template-columns:repeat(20,1fr); gap:4px; margin:24px 0 10px; }
   .tree { aspect-ratio:1; border-radius:50%; background:var(--sand); transition:background .7s, transform .7s; }
@@ -143,6 +144,7 @@
       <p class="verdict" id="verdict">Calculating</p>
       <div class="score"><div class="big" id="big">0<small>%</small></div></div>
       <p style="color:var(--muted);margin:6px 0 0;font-size:14px" id="votes">of the 200 trees lean toward heart disease</p>
+      <p class="caution"><strong>Do not read this as your real risk.</strong> The model learned from patients at one hospital who were already having a heart scan. Tested on three other hospital groups, its percentages were often too low, and it missed 36% to 56% of patients with heart disease.</p>
       <div class="forest" id="forest" role="img" aria-label="Grid of 200 trees coloured by their vote"></div>
       <div class="legend"><span><i style="background:var(--hot)"></i>Disease</span><span><i style="background:var(--sand)"></i>No disease</span></div>
       <div class="levers">
@@ -155,7 +157,7 @@
 
   <section class="stats reveal" aria-label="About the model">
     <div class="stat"><b data-count="200">200</b><span>decision trees in the forest</span></div>
-    <div class="stat"><b data-count="303">303</b><span>patient records it learned from</span></div>
+    <div class="stat"><b data-count="242">242</b><span>patient records it learned from</span></div>
     <div class="stat"><b data-count="13">13</b><span>clinical inputs per patient</span></div>
     <div class="stat"><b>0 ms</b><span>sent to a server: it all runs here</span></div>
   </section>
@@ -165,7 +167,7 @@
 
 <footer>
   <div class="wrap">
-    <strong>Not medical advice.</strong> An educational machine-learning demo trained on 303 records from the 1988 Cleveland Clinic dataset. It cannot diagnose heart disease. Talk to a doctor about any health concern.<br><br>
+    <strong>Not medical advice.</strong> An educational machine-learning demo trained on 242 of the 303 records in the 1988 Cleveland Clinic dataset. Its percentages are not reliable outside that hospital. It cannot diagnose heart disease. Talk to a doctor about any health concern.<br><br>
     Source: <a href="https://github.com/Hassansyed21/CardioInsight">github.com/Hassansyed21/CardioInsight</a> · Built by <a href="https://syedkhawajahassan.hsyed6712.workers.dev">Syed Khawaja Hassan</a>
   </div>
 </footer>
